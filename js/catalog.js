@@ -1,5 +1,5 @@
 import {esc as e,today,time,fields,schemas,shift,validate} from './core.js'
-import {btn,actions,options,paginate,empty} from './views.js'
+import {btn,actions,options,paginate} from './views.js'
 import {markdown} from './markdown.js'
 export const levels=['未学習','学習済み','内容を理解している','誘導があれば証明・導出できる','自力で証明・導出できる','応用・説明ができる']
 export const pathKey=r=>JSON.stringify([r.area,r.field,r.section,r.title])

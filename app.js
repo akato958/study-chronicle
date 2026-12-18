@@ -50,7 +50,7 @@ function navigate(k){
 function reset(){
  epoch++;modal.close();modal.replaceChildren();db=edit=api=user=null
  $('screen').replaceChildren();$('shell').hidden=true;$('gate').hidden=false
- $('login').reset();filters={};page=0;view='home';status('')
+ $('login').reset();$('nav').replaceChildren();document.title='Study Chronicle';filters={};page=0;view='home';status('')
 }
 async function load(){
  const stamp=epoch
@@ -67,15 +67,15 @@ async function start(session){
 }
 function open(t,id,review=false,linked){
  const old=db[t].find(x=>x.uid===id)
- edit={t,old,review}
+ edit={t,old,review,uid:old?.uid||crypto.randomUUID()}
  const recent=filterLogs(db.logs,{})[0]
- const defaults={project:linked?.project||filters.project||(db.projects.length===1?db.projects[0].uid:null),question:linked?.uid,day:today(),week:today(),proposed:today(),progress:0,interval:7,level:0,study_date:today(),subject:recent?.subject||'',understanding:3}
+ const defaults={project:linked?.project||(t==='logs'?null:filters.project||(db.projects.length===1?db.projects[0].uid:null)),question:linked?.uid,day:today(),week:today(),proposed:today(),progress:0,interval:7,level:0,study_date:today(),subject:recent?.subject||'',understanding:3}
  modal.innerHTML=form(t,{...(old||defaults),review},db)
  modal.showModal()
  modal.querySelector(t==='logs'?(defaults.subject?'[name=duration]':'[name=subject]'):'input,textarea,select')?.focus()
 }
 async function save(formElement){
- const {t,old}=edit, input=new FormData(formElement), r={...old,uid:old?.uid||crypto.randomUUID()}
+ const {t,old}=edit, input=new FormData(formElement), r={...old,uid:edit.uid}
  for(const {k,type} of fields(t)){
    const v=String(input.get(k)??'').trim()
    r[k]=!v?null:type.includes(':')||['level','understanding'].includes(k)?Number(v):v
@@ -104,6 +104,7 @@ async function importRows(plan){
 }
 document.addEventListener('submit',event=>{
  event.preventDefault()
+ if(busy)return
  const f=event.target, data=Object.fromEntries(new FormData(f))
  if(f.id==='login')run('ログイン中…',async()=>{
    if(!client)throw Error('接続できません。ページを再読み込みしてください。')
@@ -113,7 +114,7 @@ document.addEventListener('submit',event=>{
  })
  if(f.id==='entry')run('保存中…',()=>save(f))
  if(f.id==='filter'){
-   if(data.from&&data.to&&(data.to<data.from||Date.parse(data.to)-Date.parse(data.from)>3660*86400000||data.from<'1001-01-01'||data.to>'9998-12-31'))return status('期間を確認してください',true)
+   if(data.from&&data.to&&(data.to<data.from||Date.parse(data.to)-Date.parse(data.from)>3660*86400000||data.from<'1001-01-01'||data.to>'9998-12-31'))return status('開始日と終了日を確認してください（最長3,660日）',true)
    filters=data;page=0;render()
  }
 })
@@ -138,7 +139,7 @@ document.addEventListener('change',event=>{
 })
 document.addEventListener('click',event=>{
  const target=event.target.closest('[data-action]')
- if(event.target.dataset.heat)$('heatLabel').textContent=event.target.dataset.heat
+ if(event.target.dataset?.heat)$('heatLabel').textContent=event.target.dataset.heat
  if(!target||busy)return
  const {action:a,type:t,id}=target.dataset
  if(a==='theme'){
@@ -173,13 +174,14 @@ document.addEventListener('click',event=>{
    })
  }
  if(a==='csv'||a==='allcsv')download(csv(filterLogs(db.logs,a==='csv'?filters:{})),'text/csv;charset=utf-8','csv')
- if(a==='backup')download(backup(db),'application/json','json')
+ if(a==='backup')run('最新の記録を取得中…',async()=>{await load();download(backup(db),'application/json','json');return 'JSONを作成しました'})
 })
 modal.addEventListener('cancel',e=>{if(busy)e.preventDefault()})
 document.documentElement.dataset.theme=localStorage.getItem('sc-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')
 $('waves').innerHTML=Array.from({length:31},(_,i)=>'<path fill="none" stroke="currentColor" stroke-width="1.2" d="M-5 '+(90+i*4)+' C130 '+(330-i*9)+' 230 '+(-160+i*14)+' 410 '+(145+i*3)+'"/>').join('')
 run('接続中…',async()=>{
- client=(await import('./js/client.js')).supabase
+ try{client=(await import('./js/client.js')).supabase}
+ catch{$('ready').textContent='接続に失敗しました。通信環境を確認して再読み込みしてください。';throw Error('認証ライブラリを読み込めませんでした')}
  $('ready').textContent=''
  client.auth.onAuthStateChange((event,s)=>{
    if(event==='SIGNED_OUT'||user&&s&&s.user.id!==user)reset()

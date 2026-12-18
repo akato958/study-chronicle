@@ -64,3 +64,8 @@ dt{font-size:13px;margin-top:10px}dd{margin:2px 0 12px}
 .katex-display{overflow:auto;padding:8px 0}.prose{overflow:auto;max-width:100%}
 #preview:not(:empty){margin:16px 0;padding:14px;border-left:3px solid var(--accent);background:var(--rail)}
 .timeline{border-left:4px solid var(--accent);margin-left:6px}.timeline small{color:var(--accent)}
+#entry .notice{margin:0 0 10px;max-height:18vh;overflow:auto}
+#entry .row button{min-height:44px}
+#entry .wide>.row button{flex:auto}
+#nav button.active{box-shadow:inset 3px 0 var(--accent)}
+@media(max-width:500px){#screen form.row label{width:100%}dialog{max-width:96vw}.split .row{max-width:100%}}

@@ -70,7 +70,7 @@ export async function allPages(fetchPage,size=500){
    rows.push(...data)
    if(after===data.at(-1).uid)throw Error('ページ取得に失敗しました')
    after=data.at(-1).uid
-   if(data.length<size)return rows
+   // Continue to an empty response even if the project API row cap is lower than size.
  }
 }
 export function checkLinks(t,r,db){
@@ -90,24 +90,34 @@ export function backup(db){
  Object.fromEntries(Object.keys(schemas).map(t=>[t,db[t].map(r=>encode(t,r))]))},null,2)
 }
 export function restorePlan(raw,db){
- const doc=JSON.parse(raw),tables=doc?.tables,keys=Object.keys(schemas)
+ let doc
+ try{doc=JSON.parse(raw)}catch{throw Error('JSONを読み取れません。ファイルの内容を確認してください')}
+ const tables=doc?.tables,keys=Object.keys(schemas)
  const invalid=()=>{throw Error('バックアップの形式が正しくありません')}
  if(doc?.app!=='Study Chronicle'||doc.version!==5||!tables||Object.keys(tables).length!==keys.length)invalid()
  const merged={},plan={}
  for(const t of keys){
    if(!Array.isArray(tables[t]))invalid()
    const ids=new Set(db[t].map(x=>x.uid))
+   const identity=r=>t==='goals'?'goal':t==='subjects'?r.title:t==='topics'?JSON.stringify([r.area,r.field,r.section,r.title]):r.uid
+   const unique=new Set(db[t].map(identity))
    plan[t]=[]
    for(const item of tables[t]){
-     if(!item||typeof item!=='object'||(t!=='logs'&&(!item.body||!Array.isArray(item.body.history))))invalid()
+     if(!item||typeof item!=='object'||Array.isArray(item)||(t!=='logs'&&(!item.body||!Array.isArray(item.body.history))))invalid()
      const r=decode(item)
      const normalized=encode(t,validate(t,r))
-     if(Object.keys(item).some(k=>!Object.hasOwn(normalized,k))||Object.keys(item.body||{}).some(k=>!Object.hasOwn(normalized.body,k)))invalid()
+     if(Object.keys(normalized).some(k=>!Object.hasOwn(item,k))||Object.keys(item).some(k=>!Object.hasOwn(normalized,k))||Object.keys(item.body||{}).some(k=>!Object.hasOwn(normalized.body,k)))invalid()
      if(r.history?.some(h=>!h||typeof h!=='object'||!validDate(h.date)||typeof h.label!=='string'||typeof h.detail!=='string'))invalid()
-     if(!ids.has(r.uid)){plan[t].push(r);ids.add(r.uid)}
+     if(!ids.has(r.uid)){
+       if(unique.has(identity(r)))throw Error(schemas[t][0]+'の重複があります。既存データを残して中止しました。')
+       plan[t].push(r);ids.add(r.uid);unique.add(identity(r))
+     }
    }
    merged[t]=db[t].concat(plan[t])
  }
- for(const t of keys)for(const r of plan[t])checkLinks(t,r,merged)
+ for(const t of keys)for(const r of plan[t]){
+   checkLinks(t,r,merged)
+   if(t==='tasks'&&r.state==='完了'&&r.depends&&merged.tasks.find(x=>x.uid===r.depends)?.state!=='完了')throw Error('先行タスクが未完了です')
+ }
  return plan
 }

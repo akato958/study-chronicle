@@ -42,15 +42,16 @@ export function control(t,field,r,db){
  const v=r[k]??'',attr='name="'+k+'" '+(required?'required':'')
  let input
  if(type.includes(',')||type.startsWith('@')){
-   let list=type.startsWith('@')?db[type.slice(1)].filter(x=>x.uid!==r.uid&&(!['depends','question'].includes(k)||x.project===r.project)).map(x=>[x.uid,x.title]):type.split(',')
+   let list=type.startsWith('@')?db[type.slice(1)].filter(x=>(k!=='depends'||x.uid!==r.uid)&&(!['depends','question'].includes(k)||x.project===r.project)).map(x=>[x.uid,k==='topic'?x.field+' / '+x.section+' / '+x.title:x.title]):type.split(',')
    if(k==='level')list=levels.map((l,i)=>[i,i+' '+l])
    input='<select '+attr+'>'+options([...(type.startsWith('@')?[['','選択してください']]:[]),...list],v)+'</select>'
  }else if(type==='note'){
    input='<textarea rows="4" maxlength="100000" '+attr+'>'+e(v)+'</textarea>'
  }else{
-   const kind=type.includes(':')?'number" min="'+type.split(':')[0]+'" max="'+type.split(':')[1]:type==='subject'?'text" list="subjects':type
-   input='<input '+attr+' type="'+kind+'" maxlength="500" value="'+e(v)+'">'
-   if(k==='duration')input+='<span class="row">'+[15,30,45,60,90].map(n=>btn('minutes',n+'分','',n)).join('')+'</span>'
+   const kind=type.includes(':')?'number':type==='subject'?'text':type
+   const limits=kind==='number'?' min="'+type.split(':')[0]+'" max="'+type.split(':')[1]+'" inputmode="numeric"':type==='subject'?' list="subjects"':''
+   input='<input '+attr+' type="'+kind+'"'+limits+' maxlength="500" value="'+e(v)+'">'
+   if(k==='duration')return '<div class="wide"><label>学習時間（分） *'+input+'</label><div class="row">'+[15,30,45,60,90].map(n=>btn('minutes',n+'分','',n)).join('')+'</div></div>'
  }
  return '<label class="'+(type==='note'||k==='duration'?'wide':'')+'">'+e(label)+(required?' *':'')+input+'</label>'
 }
@@ -58,6 +59,6 @@ export function form(t,r,db){
  return `<form id="entry"><div class="split"><h2 id="dialogTitle">${schemas[t][0]}を${r.review?'復習':r.uid?'編集':'追加'}</h2>${btn('close','閉じる')}</div>
  <datalist id="subjects">${options(subjects(db))}</datalist>
  <div class="grid">${fields(t).map(f=>control(t,f,r,db)).join('')}</div>
- <div id="preview"></div>${fields(t).some(f=>f.type==='note')?btn('preview','文章・数式をプレビュー'):''}
- <p class="notice"  role="status"></p><div class="row sticky"><button class="primary">${r.review?'復習完了・次回を設定':'保存する'}</button>${btn('close','キャンセル')}</div></form>`
+ <div id="preview" aria-live="polite"></div>${fields(t).some(f=>f.type==='note')?btn('preview','文章・数式をプレビュー'):''}
+ <div class="sticky"><p class="notice" role="status"></p><div class="row"><button class="primary">${r.review?'復習完了・次回を設定':'保存する'}</button>${btn('close','キャンセル')}</div></div></form>`
 }

@@ -15,6 +15,7 @@ const client={from(table){
  return {
    select(){return this},order(){return this},limit(){return this},
    eq(k,v){filters.push(x=>x[k]===v);return this},
+   gt(k,v){filters.push(x=>x[k]>v);return this},
    insert(v){payload=v;action='insert';return this},
    update(v){payload=v;action='update';return this},
    delete(){action='delete';return this},
