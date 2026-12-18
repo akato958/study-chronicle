@@ -5,9 +5,11 @@ import {schemas,fields,today,validate,filterLogs,csv,backup,restorePlan,checkLin
 import {storage} from './js/storage.js'
 import {logs,settings,form,btn,control} from './js/views.js'
 
+import {research,researchSchemas,taskCheck} from './js/research.js'
+Object.assign(schemas,researchSchemas)
 const $=id=>document.getElementById(id)
 const modal=$('modal')
-const pages={home:'ダッシュボード',logs:'学習記録',analysis:'学習分析',books:'教材管理',topics:'知識チェックリスト',review:'復習管理',settings:'設定・バックアップ'}
+const pages={home:'ダッシュボード',logs:'学習記録',analysis:'学習分析',books:'教材管理',topics:'知識チェックリスト',review:'復習管理',projects:'研究プロジェクト',journal:'研究ログ',questions:'研究課題・仮説',tasks:'研究タスク',settings:'設定・バックアップ'}
 let client,user,api,db,view='home',filters={},page=0,edit,busy=false,epoch=0,timer
 function status(text,error=false){
  clearTimeout(timer)
@@ -37,7 +39,7 @@ function render(){
  $('heading').textContent=pages[view]
  $('date').textContent=today().replaceAll('-',' / ')+'　JST'
  $('nav').innerHTML=Object.entries(pages).map(([k,v],i)=>btn('nav',String(i+1).padStart(2,'0')+'　'+v,'',k,k===view?'active':'')).join('')
- $('screen').innerHTML=view==='home'?dashboard(db):view==='analysis'?analysis(db,filters):view==='logs'?logs(db,filters,page):['books','topics','review'].includes(view)?catalog(view,db,filters,page):settings(db)
+ $('screen').innerHTML=view==='home'?dashboard(db):view==='analysis'?analysis(db,filters):view==='logs'?logs(db,filters,page):['books','topics','review'].includes(view)?catalog(view,db,filters,page):researchSchemas[view]?research(view,db,filters,page):settings(db)
  document.title=pages[view]+' | Study Chronicle'
 }
 function navigate(k){
@@ -63,11 +65,11 @@ async function start(session){
  $('screen').innerHTML='<p>データを読み込みます。通信に失敗した場合は ↻ で再試行してください。</p>'+btn('out','ログアウト')
  await load()
 }
-function open(t,id,review=false){
+function open(t,id,review=false,linked){
  const old=db[t].find(x=>x.uid===id)
  edit={t,old,review}
  const recent=filterLogs(db.logs,{})[0]
- const defaults={progress:0,interval:7,level:0,study_date:today(),subject:recent?.subject||'',understanding:3}
+ const defaults={project:linked?.project||filters.project||(db.projects.length===1?db.projects[0].uid:null),question:linked?.uid,day:today(),week:today(),proposed:today(),progress:0,interval:7,level:0,study_date:today(),subject:recent?.subject||'',understanding:3}
  modal.innerHTML=form(t,{...(old||defaults),review},db)
  modal.showModal()
  modal.querySelector(t==='logs'?(defaults.subject?'[name=duration]':'[name=subject]'):'input,textarea,select')?.focus()
@@ -79,9 +81,11 @@ async function save(formElement){
    r[k]=!v?null:type.includes(':')||['level','understanding'].includes(k)?Number(v):v
  }
  recordChange(t,r,old,edit.review);validate(t,r);checkLinks(t,r,db)
+ if(t==='tasks')taskCheck(r,db)
  const saved=await api.save(t,r,old)
  if(!db)return
  db[t]=[saved,...db[t].filter(x=>x.uid!==r.uid)]
+ if(t==='ideas'&&view==='questions')filters={kind:'ideas',project:r.project}
  modal.close();page=0;render();return '保存しました'
 }
 function download(content,type,ext){
@@ -115,6 +119,12 @@ document.addEventListener('submit',event=>{
 })
 document.addEventListener('change',event=>{
  const el=event.target
+ if(el.name==='project'&&el.closest('#entry')){
+   for(const f of fields(edit.t).filter(x=>['question','depends'].includes(x.k))){
+     const label=modal.querySelector('[name='+f.k+']').closest('label')
+     label.outerHTML=control(edit.t,f,{uid:edit.old?.uid,project:el.value},db)
+   }
+ }
  if(el.id==='topicsFile'&&el.files.length)run('一覧を検証中…',async()=>{
    const file=el.files[0];el.value=''
    if(file.size>2000000)throw Error('2MBまでのMarkdownを選んでください')
@@ -131,7 +141,6 @@ document.addEventListener('click',event=>{
  if(event.target.dataset.heat)$('heatLabel').textContent=event.target.dataset.heat
  if(!target||busy)return
  const {action:a,type:t,id}=target.dataset
- if(event.target.dataset.heat)$('heatLabel').textContent=event.target.dataset.heat
  if(a==='theme'){
    document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'
    localStorage.setItem('sc-theme',document.documentElement.dataset.theme)
@@ -146,6 +155,8 @@ document.addEventListener('click',event=>{
  if(a==='nav')navigate(id)
  if(a==='menu'){modal.innerHTML='<h2 id="dialogTitle">メニュー</h2><nav>'+$('nav').innerHTML+'</nav>'+btn('close','閉じる');modal.showModal()}
  if(a==='close')modal.close()
+ if(a==='scope'){navigate(t);filters={project:id};render()}
+ if(a==='linked')open('ideas','',false,db.questions.find(r=>r.uid===id))
  if(a==='review')open(t,id,true)
  if(a==='preview'){
    $('preview').innerHTML=[...modal.querySelectorAll('textarea')].map(x=>markdown(x.value)).join('')||'本文を入力してください'

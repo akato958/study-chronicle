@@ -11,7 +11,7 @@ export const schemas={
  books:['教材',{title:'教材名*',author:'著者',kind:'種類*|教科書,論文,講義資料,その他',subject:'学習分野*|subject',unit:'単位*|ページ,章',total:'総数*|1:1000000',progress:'読了数*|0:1000000',location:'現在の章・節・ページ',start:'開始日|date',last:'最終学習日|date',state:'状態*|未着手,学習中,保留,読了',url:'参考URL|url',memo:'メモ|note'}],
  topics:['知識項目',{area:'大分類*',field:'分野*',section:'トピック*',title:'定理・法則・概念*',level:'習熟度*|0,1,2,3,4,5',checked:'最終確認日|date',due:'復習予定日|date',interval:'復習間隔（日）*|1:3650',book:'関連教材|@books',url:'参考URL|url',memo:'メモ|note'}],
  subjects:['学習分野',{title:'分野名*'}],
- logs:['学習記録',{study_date:'学習日*|date',subject:'学習分野*|subject',duration:'学習時間（分）*|1:1440',understanding:'理解度*|1,2,3,4,5',memo:'内容・疑問・成果|note',book:'教材|@books',topic:'知識項目|@topics'}]
+ logs:['学習記録',{study_date:'学習日*|date',subject:'学習分野*|subject',duration:'学習時間（分）*|1:1440',understanding:'理解度*|1,2,3,4,5',memo:'内容・疑問・成果|note',project:'研究|@projects',book:'教材|@books',topic:'知識項目|@topics'}]
 }
 export function fields(t){
  return Object.entries(schemas[t][1]).map(([k,s])=>{

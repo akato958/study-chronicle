@@ -63,3 +63,4 @@ dt{font-size:13px;margin-top:10px}dd{margin:2px 0 12px}
 .prose pre{padding:14px;overflow:auto}.prose ul,.prose ol{padding-left:1.6em}
 .katex-display{overflow:auto;padding:8px 0}.prose{overflow:auto;max-width:100%}
 #preview:not(:empty){margin:16px 0;padding:14px;border-left:3px solid var(--accent);background:var(--rail)}
+.timeline{border-left:4px solid var(--accent);margin-left:6px}.timeline small{color:var(--accent)}
