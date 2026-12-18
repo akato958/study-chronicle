@@ -58,3 +58,8 @@ progress::-webkit-progress-bar{background:var(--soft);border-radius:5px}progress
 .c0{background:var(--line)}.c1{background:#a5e0ce}.c2{background:#54b79f}.c3{background:#218c74}.c4{background:#085347}
 summary{padding:12px 0;cursor:pointer;font-weight:600}details+details{border-top:1px solid var(--line)}
 @media(max-width:600px){.metrics{grid-template-columns:repeat(2,1fr)}.metrics div{padding:14px}.grid:not(form){grid-template-columns:1fr}}
+dt{font-size:13px;margin-top:10px}dd{margin:2px 0 12px}
+.prose pre,.prose code{background:var(--rail);padding:3px 5px;border-radius:5px}
+.prose pre{padding:14px;overflow:auto}.prose ul,.prose ol{padding-left:1.6em}
+.katex-display{overflow:auto;padding:8px 0}.prose{overflow:auto;max-width:100%}
+#preview:not(:empty){margin:16px 0;padding:14px;border-left:3px solid var(--accent);background:var(--rail)}

@@ -13,7 +13,8 @@ export const paginate=(rows,page,render)=>{
  ((p+1)*20<rows.length?btn('page','次へ →','',p+1):'')+'</div>':empty()
 }
 export const actions=(t,r)=>'<div class="row">'+btn('edit','編集',t,r.uid)+btn('delete','削除',t,r.uid,'danger')+'</div>'
-export const markdown=v=>'<div class="prose">'+e(v)+'</div>'
+import {markdown} from './markdown.js'
+import {levels} from './catalog.js'
 export const logCard=r=>`<article><div class="split"><div><small>${r.study_date}　理解度 ${r.understanding}/5</small><h3>${e(r.subject)}　${time(r.duration)}</h3></div>${actions('logs',r)}</div>${markdown(r.memo)}</article>`
 export function logs(db,f,page){
  const rows=filterLogs(db.logs,f)
@@ -42,6 +43,7 @@ export function control(t,field,r,db){
  let input
  if(type.includes(',')||type.startsWith('@')){
    let list=type.startsWith('@')?db[type.slice(1)].filter(x=>x.uid!==r.uid&&(!['depends','question'].includes(k)||x.project===r.project)).map(x=>[x.uid,x.title]):type.split(',')
+   if(k==='level')list=levels.map((l,i)=>[i,i+' '+l])
    input='<select '+attr+'>'+options([...(type.startsWith('@')?[['','選択してください']]:[]),...list],v)+'</select>'
  }else if(type==='note'){
    input='<textarea rows="4" maxlength="100000" '+attr+'>'+e(v)+'</textarea>'
@@ -53,8 +55,9 @@ export function control(t,field,r,db){
  return '<label class="'+(type==='note'||k==='duration'?'wide':'')+'">'+e(label)+(required?' *':'')+input+'</label>'
 }
 export function form(t,r,db){
- return `<form id="entry"><div class="split"><h2 id="dialogTitle">${schemas[t][0]}を${r.uid?'編集':'追加'}</h2>${btn('close','閉じる')}</div>
+ return `<form id="entry"><div class="split"><h2 id="dialogTitle">${schemas[t][0]}を${r.review?'復習':r.uid?'編集':'追加'}</h2>${btn('close','閉じる')}</div>
  <datalist id="subjects">${options(subjects(db))}</datalist>
  <div class="grid">${fields(t).map(f=>control(t,f,r,db)).join('')}</div>
- <p class="notice" role="status"></p><div class="row sticky"><button class="primary">保存する</button>${btn('close','キャンセル')}</div></form>`
+ <div id="preview"></div>${fields(t).some(f=>f.type==='note')?btn('preview','文章・数式をプレビュー'):''}
+ <p class="notice"  role="status"></p><div class="row sticky"><button class="primary">${r.review?'復習完了・次回を設定':'保存する'}</button>${btn('close','キャンセル')}</div></form>`
 }

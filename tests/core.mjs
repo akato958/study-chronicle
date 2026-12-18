@@ -25,3 +25,21 @@ assert.equal(streak(rows,'2026-12-19'),1)
 assert.match(analysis({...db,logs:rows},{from:'2026-12-01',to:'2026-12-20'}),/30時間1分/)
 assert.match(dashboard({...db,logs:rows},'2026-12-18'),/30時間1分/)
 console.log('JST, totals, leap date, week and dashboard OK')
+import {parseTopics,recordChange} from '../js/catalog.js'
+import {markdown} from '../js/markdown.js'
+import {readFileSync} from 'node:fs'
+if(process.argv[2]){
+ const src=readFileSync(process.argv[2],'utf8'),topics=parseTopics(src)
+ assert.equal(topics.length,446)
+ assert.equal(topics.filter(r=>r.area==='物理学').length,165)
+ assert.equal(parseTopics(src,topics).length,0)
+ assert.equal(restorePlan(backup({...db,topics}),db).topics.length,446)
+ console.log('446 topics, repeat import and round trip OK')
+}
+const topic={interval:7,level:4}
+recordChange('topics',topic,{level:3},true)
+assert.equal(topic.due,shift(today(),7))
+assert.equal(topic.history.length,1)
+assert.ok(!markdown('# <img onerror=x>\n- [link](javascript:alert(1))').includes('<img'))
+assert.match(markdown('## 証明\n- 仮定'),/<h4>証明<\/h4>.*<li>仮定/s)
+console.log('review, markdown OK')
