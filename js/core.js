@@ -7,6 +7,7 @@ export const sum=rows=>rows.reduce((n,r)=>n+r.duration,0)
 export const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v)
 export const base=['くりこみ群','場の量子論','統計力学','一般相対論','数学','英語']
 export const schemas={
+ goals:['目標',{weekly:'週間目標（分）*|0:10080',monthly:'月間目標（分）*|0:44640'}],
  subjects:['学習分野',{title:'分野名*'}],
  logs:['学習記録',{study_date:'学習日*|date',subject:'学習分野*|subject',duration:'学習時間（分）*|1:1440',understanding:'理解度*|1,2,3,4,5',memo:'内容・疑問・成果|note'}]
 }
@@ -49,7 +50,7 @@ export function csv(logs){
 export const name=t=>t==='logs'?'study_logs':'sc_'+t
 const top=['title','weekly','monthly','total','progress','level','due','book','topic','project','question','depends','minutes','day']
 export function encode(t,r){
- const out={uid:r.uid}
+ const out={uid:r.uid};if(t==='goals')out.title='学習目標'
  if(t!=='logs')out.body={history:r.history||[]}
  for(const {k} of fields(t)){
    const target=t==='logs'||top.includes(k)?out:out.body

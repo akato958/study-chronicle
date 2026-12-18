@@ -1,11 +1,12 @@
+import {dashboard,analysis} from './js/analytics.js'
 import {schemas,fields,today,validate,filterLogs,csv,backup,restorePlan,checkLinks,esc} from './js/core.js'
 import {storage} from './js/storage.js'
 import {logs,settings,form,btn,control} from './js/views.js'
 
 const $=id=>document.getElementById(id)
 const modal=$('modal')
-const pages={logs:'学習記録',settings:'設定・バックアップ'}
-let client,user,api,db,view='logs',filters={},page=0,edit,busy=false,epoch=0,timer
+const pages={home:'ダッシュボード',logs:'学習記録',analysis:'学習分析',settings:'設定・バックアップ'}
+let client,user,api,db,view='home',filters={},page=0,edit,busy=false,epoch=0,timer
 function status(text,error=false){
  clearTimeout(timer)
  $('status').textContent=text
@@ -34,7 +35,7 @@ function render(){
  $('heading').textContent=pages[view]
  $('date').textContent=today().replaceAll('-',' / ')+'　JST'
  $('nav').innerHTML=Object.entries(pages).map(([k,v],i)=>btn('nav',String(i+1).padStart(2,'0')+'　'+v,'',k,k===view?'active':'')).join('')
- $('screen').innerHTML=view==='logs'?logs(db,filters,page):settings(db)
+ $('screen').innerHTML=view==='home'?dashboard(db):view==='analysis'?analysis(db,filters):view==='logs'?logs(db,filters,page):settings(db)
  document.title=pages[view]+' | Study Chronicle'
 }
 function navigate(k){
@@ -45,7 +46,7 @@ function navigate(k){
 function reset(){
  epoch++;modal.close();modal.replaceChildren();db=edit=api=user=null
  $('screen').replaceChildren();$('shell').hidden=true;$('gate').hidden=false
- $('login').reset();filters={};page=0;view='logs';status('')
+ $('login').reset();filters={};page=0;view='home';status('')
 }
 async function load(){
  const stamp=epoch
@@ -106,7 +107,7 @@ document.addEventListener('submit',event=>{
  })
  if(f.id==='entry')run('保存中…',()=>save(f))
  if(f.id==='filter'){
-   if(data.from&&data.to&&data.to<data.from)return status('期間を確認してください',true)
+   if(data.from&&data.to&&(data.to<data.from||Date.parse(data.to)-Date.parse(data.from)>3660*86400000||data.from<'1001-01-01'||data.to>'9998-12-31'))return status('期間を確認してください',true)
    filters=data;page=0;render()
  }
 })
@@ -120,8 +121,10 @@ document.addEventListener('change',event=>{
 })
 document.addEventListener('click',event=>{
  const target=event.target.closest('[data-action]')
+ if(event.target.dataset.heat)$('heatLabel').textContent=event.target.dataset.heat
  if(!target||busy)return
  const {action:a,type:t,id}=target.dataset
+ if(event.target.dataset.heat)$('heatLabel').textContent=event.target.dataset.heat
  if(a==='theme'){
    document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'
    localStorage.setItem('sc-theme',document.documentElement.dataset.theme)

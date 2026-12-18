@@ -15,3 +15,13 @@ assert.equal(restorePlan(raw,{...db,logs:rows}).logs.length,0)
 assert.throws(()=>restorePlan(raw.replaceAll("2026-12-18","2026-02-31"),db))
 await assert.rejects(allPages(()=>({error:Error('offline')})))
 console.log('logs, pagination, export, restore, validation OK')
+import {today,shift} from '../js/core.js'
+import {monday,month,streak,analysis,dashboard} from '../js/analytics.js'
+assert.equal(today(new Date('2026-12-31T15:00:00Z')),'2027-01-01')
+assert.equal(today(new Date('2026-12-31T14:59:59Z')),'2026-12-31')
+assert.equal(monday('2027-01-03'),'2026-12-28')
+assert.equal(shift(month('2024-03-31'),-1),'2024-02-29')
+assert.equal(streak(rows,'2026-12-19'),1)
+assert.match(analysis({...db,logs:rows},{from:'2026-12-01',to:'2026-12-20'}),/30時間1分/)
+assert.match(dashboard({...db,logs:rows},'2026-12-18'),/30時間1分/)
+console.log('JST, totals, leap date, week and dashboard OK')
