@@ -1,0 +1,58 @@
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, sans-serif;
+    background: #f5f6f8;
+    color: #222;
+    max-width: 760px;
+    margin: auto;
+    padding: 24px;
+}
+
+h1 {
+    font-size: 30px;
+    letter-spacing: -1px;
+}
+
+section {
+    background: white;
+    padding: 24px;
+    border-radius: 16px;
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    font-weight: 600;
+    margin-top: 12px;
+}
+
+input, textarea, select, button {
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    border-radius: 8px;
+    border: 1px solid #ddd;
+    font-size: 16px;
+}
+
+button {
+    background: #2459a6;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #194580;
+}
+
+.log {
+    padding: 16px 0;
+    border-bottom: 1px solid #ddd;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

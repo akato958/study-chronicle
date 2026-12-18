@@ -1,0 +1,71 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <title>Study Chronicle</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Study Chronicle</h1>
+
+    <section id="login">
+        <h2>ログイン</h2>
+        <input id="email" type="email"
+               placeholder="メールアドレス">
+        <input id="password" type="password"
+               placeholder="パスワード">
+        <button id="loginButton">ログイン</button>
+    </section>
+
+    <section id="dashboard" hidden>
+        <button id="logoutButton">ログアウト</button>
+
+        <h2>学習記録</h2>
+        <p id="total"></p>
+
+        <form id="studyForm">
+            <label>日付</label>
+            <input id="date" type="date" required>
+
+            <label>学習分野</label>
+            <input id="subject" list="subjects" required>
+            <datalist id="subjects">
+                <option value="くりこみ群">
+                <option value="場の量子論">
+                <option value="統計力学">
+                <option value="一般相対論">
+                <option value="数学">
+                <option value="英語">
+            </datalist>
+
+            <label>勉強時間（分）</label>
+            <input id="duration" type="number"
+                   min="1" required>
+
+            <label>理解度</label>
+            <select id="understanding">
+                <option value="1">1：難しかった</option>
+                <option value="2">2：部分的に理解</option>
+                <option value="3" selected>3：概ね理解</option>
+                <option value="4">4：十分理解</option>
+                <option value="5">5：自力で説明可能</option>
+            </select>
+
+            <label>学習内容・疑問・成果</label>
+            <textarea id="memo" rows="5"></textarea>
+
+            <button type="submit">記録を保存</button>
+        </form>
+
+        <h2>学習履歴</h2>
+        <div id="logs"></div>
+    </section>
+
+    <p id="status" role="status"></p>
+
+    <script type="module" src="app.js"></script>
+</body>
+</html>
