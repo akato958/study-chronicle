@@ -1,129 +1,164 @@
+import {schemas,fields,today,validate,filterLogs,csv,backup,restorePlan,checkLinks,esc} from './js/core.js'
+import {storage} from './js/storage.js'
+import {logs,settings,form,btn,control} from './js/views.js'
 
-import { createClient } from
-    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-
-const supabase = createClient(
-    'https://zlatttawwddtmcdawaus.supabase.co',
-    'sb_publishable_KATMpLDxLxKE6nYj194bSg_XhBT6WDg'
-);
-
-const $ = id => document.getElementById(id);
-
-function report(message) {
-    $('status').textContent = message;
+const $=id=>document.getElementById(id)
+const modal=$('modal')
+const pages={logs:'学習記録',settings:'設定・バックアップ'}
+let client,user,api,db,view='logs',filters={},page=0,edit,busy=false,epoch=0,timer
+function status(text,error=false){
+ clearTimeout(timer)
+ $('status').textContent=text
+ $('status').classList.toggle('error',error)
+ const notice=modal.querySelector('.notice')
+ if(notice)notice.textContent=text
+ if(text&&!error&&!busy)timer=setTimeout(()=>$('status').textContent='',4000)
 }
-
-function today() {
-    return new Date().toLocaleDateString('sv-SE');
+function message(err){
+ return ({23503:'関連する記録があります。先に関連付けを確認してください。',23505:'登録済みのデータです。再読み込みしてください。',23514:'入力がデータベースの制約に合いません。',42501:'操作権限を確認してください。',invalid_credentials:'メールアドレスまたはパスワードを確認してください。'})[err.code]
+ ||(/fetch|network|offline|load failed|timeout/i.test(err.message)?'通信に失敗しました。接続を確認し、保存済みか再読み込みで確認してください。':err.message||'操作に失敗しました')
 }
-
-$('date').value = today();
-
-// ログイン
-$('loginButton').onclick = async () => {
-    const { error } =
-        await supabase.auth.signInWithPassword({
-            email: $('email').value,
-            password: $('password').value
-        });
-
-    if (error) {
-        report(error.message);
-        return;
-    }
-
-    $('password').value = '';
-    report('');
-    await initialize();
-};
-
-// ログアウト
-$('logoutButton').onclick = async () => {
-    const { error } = await supabase.auth.signOut();
-
-    if (error) {
-        report(error.message);
-        return;
-    }
-
-    $('logs').replaceChildren();
-    $('total').textContent = '';
-    await initialize();
-};
-
-// ログイン状態の確認
-async function initialize() {
-    const { data: { session } } =
-        await supabase.auth.getSession();
-
-    $('login').hidden = !!session;
-    $('dashboard').hidden = !session;
-
-    if (session) {
-        await loadLogs();
-    }
+async function run(label,fn){
+ if(busy)return
+ busy=true
+ document.body.setAttribute('aria-busy','true')
+ status(label)
+ try{
+   const result=await fn()
+   busy=false;status(result||'')
+ }catch(err){status(message(err),true)}
+ finally{busy=false;document.body.removeAttribute('aria-busy')}
 }
-
-// 学習記録の保存
-$('studyForm').onsubmit = async event => {
-    event.preventDefault();
-
-    const { error } = await supabase
-        .from('study_logs')
-        .insert({
-            study_date: $('date').value,
-            subject: $('subject').value,
-            duration: Number($('duration').value),
-            understanding:
-                Number($('understanding').value),
-            memo: $('memo').value
-        });
-
-    if (error) {
-        report(error.message);
-        return;
-    }
-
-    $('studyForm').reset();
-    $('date').value = today();
-    report('保存しました');
-    await loadLogs();
-};
-
-// 学習履歴の取得
-async function loadLogs() {
-    const { data, error } = await supabase
-        .from('study_logs')
-        .select('*')
-        .order('study_date', { ascending: false })
-        .order('id', { ascending: false })
-        .limit(100);
-
-    if (error) {
-        report(error.message);
-        return;
-    }
-
-    const total = data.reduce(
-        (sum, log) => sum + log.duration, 0
-    );
-
-    $('total').textContent =
-        `直近100件の合計：${(total / 60).toFixed(1)}時間`;
-
-    $('logs').replaceChildren();
-
-    data.forEach(log => {
-        const item = document.createElement('div');
-        item.className = 'log';
-
-        item.textContent =
-            `${log.study_date} | ${log.subject}\n` +
-            `${log.duration}分 | 理解度 ${log.understanding}/5\n` +
-            `${log.memo || ''}`;
-
-        $('logs').appendChild(item);
-    });
+function render(){
+ if(!db)return
+ $('heading').textContent=pages[view]
+ $('date').textContent=today().replaceAll('-',' / ')+'　JST'
+ $('nav').innerHTML=Object.entries(pages).map(([k,v],i)=>btn('nav',String(i+1).padStart(2,'0')+'　'+v,'',k,k===view?'active':'')).join('')
+ $('screen').innerHTML=view==='logs'?logs(db,filters,page):settings(db)
+ document.title=pages[view]+' | Study Chronicle'
 }
-
-initialize();
+function navigate(k){
+ if(!pages[k])return
+ modal.close();view=k;page=0;filters={};render()
+ window.scrollTo(0,0);$('heading').focus({preventScroll:true})
+}
+function reset(){
+ epoch++;modal.close();modal.replaceChildren();db=edit=api=user=null
+ $('screen').replaceChildren();$('shell').hidden=true;$('gate').hidden=false
+ $('login').reset();filters={};page=0;view='logs';status('')
+}
+async function load(){
+ const stamp=epoch
+ const data=await api.load()
+ if(stamp!==epoch)return
+ db=data;render()
+}
+async function start(session){
+ if(!session){reset();return}
+ user=session.user.id;api=storage(client,user)
+ $('gate').hidden=true;$('shell').hidden=false
+ $('screen').innerHTML='<p>データを読み込みます。通信に失敗した場合は ↻ で再試行してください。</p>'+btn('out','ログアウト')
+ await load()
+}
+function open(t,id){
+ const old=db[t].find(x=>x.uid===id)
+ edit={t,old}
+ const recent=filterLogs(db.logs,{})[0]
+ const defaults={study_date:today(),subject:recent?.subject||'',understanding:3}
+ modal.innerHTML=form(t,old||defaults,db)
+ modal.showModal()
+ modal.querySelector(t==='logs'?(defaults.subject?'[name=duration]':'[name=subject]'):'input,textarea,select')?.focus()
+}
+async function save(formElement){
+ const {t,old}=edit, input=new FormData(formElement), r={...old,uid:old?.uid||crypto.randomUUID()}
+ for(const {k,type} of fields(t)){
+   const v=String(input.get(k)??'').trim()
+   r[k]=!v?null:type.includes(':')||['level','understanding'].includes(k)?Number(v):v
+ }
+ validate(t,r);checkLinks(t,r,db)
+ const saved=await api.save(t,r,old)
+ if(!db)return
+ db[t]=[saved,...db[t].filter(x=>x.uid!==r.uid)]
+ modal.close();page=0;render();return '保存しました'
+}
+function download(content,type,ext){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([content],{type}))
+ a.download='Study-Chronicle-'+today()+'.'+ext;a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+async function importRows(plan){
+ const count=Object.values(plan).flat().length
+ if(!count)return '追加対象はありません'
+ if(!confirm(count+'件を追加します。既存データは維持します。'))return
+ try{await api.import(plan);await load()}
+ catch(err){await load().catch(()=>{});throw Error('一部保存済みの可能性があります。再読込後に再試行してください。'+message(err))}
+ return count+'件を追加しました'
+}
+document.addEventListener('submit',event=>{
+ event.preventDefault()
+ const f=event.target, data=Object.fromEntries(new FormData(f))
+ if(f.id==='login')run('ログイン中…',async()=>{
+   if(!client)throw Error('接続できません。ページを再読み込みしてください。')
+   const {data:d,error}=await client.auth.signInWithPassword(data)
+   if(error)throw error
+   f.reset();await start(d.session)
+ })
+ if(f.id==='entry')run('保存中…',()=>save(f))
+ if(f.id==='filter'){
+   if(data.from&&data.to&&data.to<data.from)return status('期間を確認してください',true)
+   filters=data;page=0;render()
+ }
+})
+document.addEventListener('change',event=>{
+ const el=event.target
+ if(el.id==='restore'&&el.files.length)run('検証中…',async()=>{
+   const file=el.files[0];el.value=''
+   if(file.size>30000000)throw Error('ファイルは30 MB以内にしてください')
+   return importRows(restorePlan(await file.text(),db))
+ })
+})
+document.addEventListener('click',event=>{
+ const target=event.target.closest('[data-action]')
+ if(!target||busy)return
+ const {action:a,type:t,id}=target.dataset
+ if(a==='theme'){
+   document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'
+   localStorage.setItem('sc-theme',document.documentElement.dataset.theme)
+ }
+ if(a==='out')return run('ログアウト中…',async()=>{
+   const {error}=await client.auth.signOut({scope:'local'})
+   if(error)throw error
+   reset()
+ })
+ if(a==='refresh')return run('読み込み中…',load)
+ if(!db)return
+ if(a==='nav')navigate(id)
+ if(a==='menu'){modal.innerHTML='<h2 id="dialogTitle">メニュー</h2><nav>'+$('nav').innerHTML+'</nav>'+btn('close','閉じる');modal.showModal()}
+ if(a==='close')modal.close()
+ if(a==='new'||a==='edit')open(t,id)
+ if(a==='minutes')modal.querySelector('[name=duration]').value=id
+ if(a==='page'){page=Number(id);render();window.scrollTo(0,0)}
+ if(a==='clear'){filters={};page=0;render()}
+ if(a==='delete'){
+   const r=db[t].find(x=>x.uid===id)
+   if(confirm((r.title||r.study_date+' '+r.subject)+' を削除しますか？元に戻せません。'))run('削除中…',async()=>{
+     await api.save(t,r,r,true);db[t]=db[t].filter(x=>x.uid!==id);render();return '削除しました'
+   })
+ }
+ if(a==='csv'||a==='allcsv')download(csv(filterLogs(db.logs,a==='csv'?filters:{})),'text/csv;charset=utf-8','csv')
+ if(a==='backup')download(backup(db),'application/json','json')
+})
+modal.addEventListener('cancel',e=>{if(busy)e.preventDefault()})
+document.documentElement.dataset.theme=localStorage.getItem('sc-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')
+$('waves').innerHTML=Array.from({length:31},(_,i)=>'<path fill="none" stroke="currentColor" stroke-width="1.2" d="M-5 '+(90+i*4)+' C130 '+(330-i*9)+' 230 '+(-160+i*14)+' 410 '+(145+i*3)+'"/>').join('')
+run('接続中…',async()=>{
+ client=(await import('./js/client.js')).supabase
+ $('ready').textContent=''
+ client.auth.onAuthStateChange((event,s)=>{
+   if(event==='SIGNED_OUT'||user&&s&&s.user.id!==user)reset()
+ })
+ const {data,error}=await client.auth.getSession()
+ if(error)throw error
+ await start(data.session)
+})

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict'
+import {allPages,validate,schemas,filterLogs,csv,backup,restorePlan,esc,sum} from '../js/core.js'
+const rows=Array.from({length:1201},(_,i)=>({uid:crypto.randomUUID(),duration:i%2+1,subject:'力学',memo:'=1,"<script>"',study_date:'2026-12-18',understanding:3})).sort((a,b)=>a.uid<b.uid?-1:1)
+const all=await allPages((s,n)=>({data:rows.filter(r=>!s||r.uid>s).slice(0,n)}))
+assert.equal(sum(all),1801)
+assert.equal(filterLogs(rows,{rating:'3',subject:'力学',q:'1',from:'2026-12-18'}).length,1201)
+assert.equal(filterLogs(rows,{to:'2026-12-17'}).length,0)
+assert.throws(()=>validate('logs',{...rows[0],duration:0}))
+assert.match(csv(rows),/"'=1,""/)
+assert.ok(!esc(rows[0].memo).includes('<'))
+let db=Object.fromEntries(Object.keys(schemas).map(t=>[t,[]]))
+let raw=backup({...db,logs:rows})
+assert.equal(restorePlan(raw,db).logs.length,1201)
+assert.equal(restorePlan(raw,{...db,logs:rows}).logs.length,0)
+assert.throws(()=>restorePlan(raw.replaceAll("2026-12-18","2026-02-31"),db))
+await assert.rejects(allPages(()=>({error:Error('offline')})))
+console.log('logs, pagination, export, restore, validation OK')
