@@ -1,3 +1,11 @@
+import {cards,english,prepare,editor,flash,grade,starter,queue} from './js/english.js'
+let currentCard,started,seconds
+function showCard(r){
+ currentCard=r;started=performance.now()
+ modal.innerHTML=flash(r)
+ if(!modal.open)modal.showModal()
+ modal.querySelector('button').focus()
+}
 import {catalog,parseTopics,recordChange} from './js/catalog.js'
 import {markdown} from './js/markdown.js'
 import {dashboard,analysis} from './js/analytics.js'
@@ -9,7 +17,7 @@ import {research,researchSchemas,taskCheck} from './js/research.js'
 Object.assign(schemas,researchSchemas)
 const $=id=>document.getElementById(id)
 const modal=$('modal')
-const pages={home:'ダッシュボード',logs:'学習記録',analysis:'学習分析',books:'教材管理',topics:'知識チェックリスト',review:'復習管理',projects:'研究プロジェクト',journal:'研究ログ',questions:'研究課題・仮説',tasks:'研究タスク',settings:'設定・バックアップ'}
+const pages={home:'ダッシュボード',english:'英語学習',logs:'学習記録',analysis:'学習分析',books:'教材管理',topics:'知識チェックリスト',review:'復習管理',projects:'研究プロジェクト',journal:'研究ログ',questions:'研究課題・仮説',tasks:'研究タスク',settings:'設定・バックアップ'}
 let client,user,api,db,view='home',filters={},page=0,edit,busy=false,epoch=0,timer
 function status(text,error=false){
  clearTimeout(timer)
@@ -39,7 +47,7 @@ function render(){
  $('heading').textContent=pages[view]
  $('date').textContent=today().replaceAll('-',' / ')+'　JST'
  $('nav').innerHTML=Object.entries(pages).map(([k,v],i)=>btn('nav',String(i+1).padStart(2,'0')+'　'+v,'',k,k===view?'active':'')).join('')
- $('screen').innerHTML=view==='home'?dashboard(db):view==='analysis'?analysis(db,filters):view==='logs'?logs(db,filters,page):['books','topics','review'].includes(view)?catalog(view,db,filters,page):researchSchemas[view]?research(view,db,filters,page):settings(db)
+ $('screen').innerHTML=view==='home'?english(db,true)+dashboard(db):view==='english'?english(db,false,filters.q):view==='analysis'?analysis(db,filters):view==='logs'?logs(db,filters,page):['books','topics','review'].includes(view)?catalog(view,{...db,topics:db.topics.filter(r=>r.area!=='英語カード'||r.section!=='表現')},filters,page):researchSchemas[view]?research(view,db,filters,page):settings(db)
  document.title=pages[view]+' | Study Chronicle'
 }
 function navigate(k){
@@ -48,7 +56,7 @@ function navigate(k){
  window.scrollTo(0,0);$('heading').focus({preventScroll:true})
 }
 function reset(){
- epoch++;modal.close();modal.replaceChildren();db=edit=api=user=null
+ currentCard=null;epoch++;modal.close();modal.replaceChildren();db=edit=api=user=null
  $('screen').replaceChildren();$('shell').hidden=true;$('gate').hidden=false
  $('login').reset();$('nav').replaceChildren();document.title='Study Chronicle';filters={};page=0;view='home';status('')
 }
@@ -106,6 +114,15 @@ document.addEventListener('submit',event=>{
  event.preventDefault()
  if(busy)return
  const f=event.target, data=Object.fromEntries(new FormData(f))
+ if(f.id==='en-form')return run('保存中…',async()=>{
+   const old=currentCard,stamp=epoch
+   const [r]=prepare([[data.title,data.meaning,data.example]],cards(db),old)
+   if(!r)throw Error('この表現は登録済みです')
+   const saved=await api.save('topics',r,old)
+   if(stamp!==epoch)return
+   db.topics=[saved,...db.topics.filter(x=>x.uid!==r.uid)]
+   modal.close();filters={};render();return 'カードを保存しました'
+ })
  if(f.id==='login')run('ログイン中…',async()=>{
    if(!client)throw Error('接続できません。ページを再読み込みしてください。')
    const {data:d,error}=await client.auth.signInWithPassword(data)
@@ -126,6 +143,12 @@ document.addEventListener('change',event=>{
      label.outerHTML=control(edit.t,f,{uid:edit.old?.uid,project:el.value},db)
    }
  }
+ if(el.id==='englishFile'&&el.files.length)return run('確認中…',async()=>{
+   const file=el.files[0],stamp=epoch;el.value=''
+   if(file.size>2000000)throw Error('2MB以内の英語カードを選択してください')
+   const data=JSON.parse(await file.text())
+   if(stamp===epoch)return importRows({topics:prepare(data,cards(db))})
+ })
  if(el.id==='topicsFile'&&el.files.length)run('一覧を検証中…',async()=>{
    const file=el.files[0];el.value=''
    if(file.size>2000000)throw Error('2MBまでのMarkdownを選んでください')
@@ -153,6 +176,29 @@ document.addEventListener('click',event=>{
  })
  if(a==='refresh')return run('読み込み中…',load)
  if(!db)return
+ if(a==='en-start')return run('確認中…',()=>importRows({topics:prepare(starter,cards(db))}))
+ if(a==='en-edit'){
+   currentCard=cards(db).find(r=>r.uid===id)
+   modal.innerHTML=editor(currentCard);modal.showModal()
+ }
+ if(a==='en-study')return showCard(cards(db).find(r=>r.uid===id))
+ if(a==='en-show'){
+   seconds=Math.round((performance.now()-started)/1000)
+   target.hidden=true;$('en-answer').hidden=false
+   $('en-answer').querySelector('button').focus()
+ }
+ if(a==='en-pass'||a==='en-miss')return run('保存中…',async()=>{
+   const old=currentCard,stamp=epoch
+   const saved=await api.save('topics',grade(old,t,a==='en-pass',seconds),old)
+   if(stamp!==epoch)return
+   db.topics=db.topics.map(r=>r.uid===id?saved:r)
+   render()
+   const {review,fresh,completed}=queue(cards(db))
+   const next=review[0]||fresh.find(r=>!completed.includes(r))
+   if(next)showCard(next)
+   else modal.close()
+   return '記録しました。次回 '+saved.due
+ })
  if(a==='nav')navigate(id)
  if(a==='menu'){modal.innerHTML='<h2 id="dialogTitle">メニュー</h2><nav>'+$('nav').innerHTML+'</nav>'+btn('close','閉じる');modal.showModal()}
  if(a==='close')modal.close()
